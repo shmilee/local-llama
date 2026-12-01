@@ -664,6 +664,9 @@ python = "3.12.*"
 # flashinfer JIT 的 host 编译器。
 # nvcc 的 -ccbin 默认指向 $CUDA_HOME/bin，与 CXX 保持同一编译器。
 gxx_linux-64 = ">=13"
+# 视频/音频 pipeline（MiniMax H3 等）运行时硬依赖 ffmpeg + ffprobe
+# （MiniMaxH3Pipeline.__init__ 会 shutil.which 检查，缺失直接拒绝启动）
+ffmpeg = "*"
 
 [feature.sglang-cuda.activation.env]
 # 把 nvcc 放进 PATH（sglang 自带 JIT 与 flashinfer 均按 PATH/CUDA_HOME
