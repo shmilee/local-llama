@@ -791,6 +791,11 @@ models:
   # - 12.9B 单流 MMDiT，8 步蒸馏，BF16 ~34G；实测峰值显存 37.1G，单张 96G 卡全驻留
   # - 不复用 default-sglang 宏：--enable-cache-report 等为 LLM 路径参数，
   #   diffusion serve 不识别，单独写命令
+  # - ⚠️ 端口不能用 ${PORT}：diffusion serve 的 offline broker 占用 port+1，
+  #   与 llama-swap ${PORT} 连续分配块（16000+）内相邻模型的端口碰撞
+  #   （实测 krea 分到 16002，broker 要 16003，被 27B 服务占用 → broker
+  #   静默退出、/health 永久 503）。固定 16101（broker 16102 均远离端口块）；
+  #   后续 T2I 模型继续用 16103/16105... 奇数递增
   # - 权重下载: docs/diffusion-models.md「Krea-2 Turbo」（ModelScope 官方源）
   # - 2026-12-01 PRO6000 冒烟通过：1024² 8 步 14.5s（denoise 均 1.31s/step
   #   + decode 1.2s），attention=torch_sdpa，text_encoder 原生 host mmap
@@ -798,7 +803,7 @@ models:
   "krea-2-turbo":
     cmd: |
       pixi run -m ${env.HOME}/local-llama -e sglang-cuda sglang serve
-      --host 127.0.0.1 --port ${PORT}
+      --host 127.0.0.1 --port 16101
       --model-path ${models_dir}/Krea-2-Turbo
       --num-gpus 1
     env:
@@ -807,8 +812,8 @@ models:
     aliases:
       - "Krea-2-Turbo"
     metadata:
-      port: ${PORT}
-      note: "The ${MODEL_ID} is running on port ${PORT}, SGLang Diffusion, 8 steps, /v1/images/generations"
+      port: 16101
+      note: "The ${MODEL_ID} is running on port 16101, SGLang Diffusion, 8 steps, /v1/images/generations"
     ttl: 36000
     sendLoadingState: true
     timeouts:
