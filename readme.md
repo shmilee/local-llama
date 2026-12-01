@@ -54,7 +54,8 @@ pixi run -e maya-cuda      maya-build && pixi run -e maya-cuda maya-verify
 | [docs/strata.md](docs/strata.md) | Strata 引擎（dsv41 / flash_next）pack、实测、llama-swap 集成 |
 | [docs/maya.md](docs/maya.md) | Project Maya 环境（GLM-5.3-Flash / DeepSeek）构建、pack、服务与 llama-swap 集成 |
 | [docs/sd.cpp.md](docs/sd.cpp.md) | stable-diffusion.cpp（T2I）安装、构建选项、sd-server 端点 |
-| [docs/models.md](docs/models.md) | 模型挑选、量化说明、下载记录、chat templates（候选池） |
+| [docs/models.md](docs/models.md) | 语言模型挑选、量化说明、下载记录、chat templates（候选池） |
+| [docs/diffusion-models.md](docs/diffusion-models.md) | 文生图/视频模型下载记录与落位（T2I、视频；语言模型见 models.md） |
 | [docs/models/](docs/models/README.md) | 模型资产文档：状态、实测快照、决策记录（结构已定，内容待迁移） |
 | [docs/speed-report.md](docs/speed-report.md) | 速度测试报告 |
 | [docs/issue-opencode-long-context-timeout.md](docs/issue-opencode-long-context-timeout.md) | issue 记录：长上下文请求/压缩在 ~300 s 被中断（opencode 三个超时 × 静默链路 × 冷 prefill）的排查与修复 |

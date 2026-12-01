@@ -531,7 +531,7 @@ models:
   #   --offload-to-cpu 混合 offload，实测配方 512x512 / 8 steps（见 docs/sd.cpp.md）
   # - API: SDAPI /sdapi/v1/txt2img（llama-swap 一等公民支持）；sd-server 同时
   #   内置 OpenAI /v1/images/generations，两种形态都可用
-  # - 权重: docs/models.md「7. Z-Image, 文生图」下载记录
+  # - 权重: docs/diffusion-models.md「Z-Image Turbo」下载记录
   "Z-Image-Turbo":
     cmd: |
       taskset -c 0-7 pixi run -m ${env.LOCAL_LLAMA_HOME} -e sdcpp-vulkan sd-server

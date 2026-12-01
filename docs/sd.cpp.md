@@ -81,7 +81,7 @@ sd-cli --diffusion-model /media/Data/huggingface-models/Z-Image-Turbo/z-image-tu
   -H 512 -W 512 --steps 8
 ```
 
-* 权重下载记录见 `docs/models.md`「7. Z-Image, 文生图」
+* 权重下载记录见 `docs/diffusion-models.md`（Z-Image Turbo 节）
 * 集显（Vulkan）+ `--offload-to-cpu` 混合 offload；8 步蒸馏模型，`cfg_scale 1.0`
 * llama-swap 接入：`config/llama-swap-config-T14p.yaml` 的 `Z-Image-Turbo` 条目，
   sd-server 启动时经 `--diffusion-model/--llm/--vae` 加载同一组权重，
