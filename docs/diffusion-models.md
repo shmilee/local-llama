@@ -74,8 +74,10 @@ kidsdrawing。
 
 * 推理挂 Turbo（`transformer.load_lora_adapter`），训练在 RAW 上；
   LoRA 权重 1.0、8 步、guidance 0.0
-* ⚠️ SGLang `Krea2Pipeline` 的 LoRA 支持待验证（Z-Image/Qwen-Image 家族确认有）；
-  不支持时走 ComfyUI（Comfy-Org/Krea-2 全家桶自带 LoRA + 工作流）
+* SGLang 支持已确认（0.5.23 源码）：`Krea2Pipeline` 继承 `LoRAPipeline`，
+  serve 端点 `POST /set_lora {lora_path, strength: 1.0}` 切换后
+  `/v1/images/generations` 生效（服务端状态，非逐请求；另有
+  /list_loras、/merge_lora_weights）
 
 * 许可证: **Krea 2 Community License**（非 Apache）——商用需 <$1M 年营收
   且 <50 席位；对外部署强制要求内容过滤（协议 §4.2）。本地研发使用无碍，
