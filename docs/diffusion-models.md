@@ -53,6 +53,17 @@ hf download --local-dir /data/huggingface-downloads/Krea-2-Turbo \
   DiT 24.5G + 编码器 8.3G + VAE 0.5G，BF16，18 文件）
 * 用法: SGLang Diffusion 原生 `Krea2Pipeline`（sglang ≥0.5.13；本环境 0.5.23），
   8 步 / guidance 1.0；参考 H200 单图 1.56s、峰值显存 37.5G → 96G 单卡全驻留
+* **2026-12-01 PRO6000 冒烟通过**（RTX PRO 6000 Blackwell，GPU 0）:
+  1024² / 8 步端到端 **14.5s**（denoise 均 1.31s/step + decode 1.2s），
+  峰值显存 **37.1G**（与 H200 基准一致），attention=torch_sdpa，
+  text_encoder 走原生 host mmap（"performance may be sub-optimal" 提示，
+  编码仅 0.7s，无感）。出图照片级，prompt 遵循准确。
+  ⚠️ sglang-cuda 环境需 diffusion extra（addict/diffusers/cache-dit 等 21 包）：
+  本地 pixi.toml 已加 `extras = ["diffusion"]`（84960f7），PRO6000 环境暂以
+  pip 补齐，仓库同步后重建环境即正
+* llama-swap 接入: `config/llama-swap-config-PRO6000.yaml` 条目
+  `krea-2-turbo`（group4，GPU 0，OpenAI `/v1/images/generations`）——
+  仅本地仓库提交，服务器配置待维护窗口同步
 
 ### 官方风格 LoRA（krea org，9 个，各 447MB）
 

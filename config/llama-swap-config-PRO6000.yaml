@@ -787,6 +787,42 @@ models:
       reranker: false
       context: 262144
 
+  # 6d. krea2 — Krea-2 Turbo T2I（SGLang Diffusion, Krea2Pipeline）
+  # - 12.9B 单流 MMDiT，8 步蒸馏，BF16 ~34G；实测峰值显存 37.1G，单张 96G 卡全驻留
+  # - 不复用 default-sglang 宏：--enable-cache-report 等为 LLM 路径参数，
+  #   diffusion serve 不识别，单独写命令
+  # - 权重下载: docs/diffusion-models.md「Krea-2 Turbo」（ModelScope 官方源）
+  # - 2026-12-01 PRO6000 冒烟通过：1024² 8 步 14.5s（denoise 均 1.31s/step
+  #   + decode 1.2s），attention=torch_sdpa，text_encoder 原生 host mmap
+  # - 客户端: OpenAI 兼容 /v1/images/generations（model: krea-2-turbo）
+  "krea-2-turbo":
+    cmd: |
+      pixi run -m ${env.HOME}/local-llama -e sglang-cuda sglang serve
+      --host 127.0.0.1 --port ${PORT}
+      --model-path ${models_dir}/Krea-2-Turbo
+      --num-gpus 1
+    env:
+      - "CUDA_VISIBLE_DEVICES=0"
+    description: "T2I model (12.9B MMDiT, 8 steps) from Krea, SGLang Diffusion (Krea2Pipeline)"
+    aliases:
+      - "Krea-2-Turbo"
+    metadata:
+      port: ${PORT}
+      note: "The ${MODEL_ID} is running on port ${PORT}, SGLang Diffusion, 8 steps, /v1/images/generations"
+    ttl: 36000
+    sendLoadingState: true
+    timeouts:
+      connect: 30
+      keepalive: 30
+      responseHeader: 600 # 10min 首图含首次请求预热（稳态 ~15s）
+      tlsHandshake: 10
+      idleConn: 90
+    capabilities:
+      in: [text]
+      out: [image]
+      tools: false
+      reranker: false
+
 
 # hooks: a dictionary of event triggers and actions
 # - optional, default: empty dictionary
@@ -897,6 +933,15 @@ routing:
           persistent: true
           members:
             - "inkling-2-mini-fp4-256k"
+
+        # group4 = T2I（SGLang Diffusion，单卡 0）：与 LLM 组并存；
+        # persistent: false — 显存冲突时 T2I 组优先被置换
+        "group4":
+          swap: true
+          exclusive: false
+          persistent: false
+          members:
+            - "krea-2-turbo"
 
       # The matrix lists the model combinations that are allowed to run
       # concurrently. When a model is requested, the solver makes room for it
