@@ -1,5 +1,6 @@
 # ============================================================
-# 🦙 local-llama — pixi 管理 llama.cpp / vLLM / SGLang 环境
+# 🦙 local-llama — pixi 管理 llama.cpp / vLLM / SGLang
+#    / Strata / Maya / stable-diffusion.cpp 环境
 #
 # 常用命令:
 #   pixi install -e llamacpp-cuda          # 安装 CUDA 环境
@@ -54,7 +55,7 @@ platforms = [
     #       —— 如需 pin glibc，必须给平台另起名字
     "linux-64",
     # 平台：CUDA 13.x, llama.cpp CUDA / vLLM / SGLang
-    { name = "linux-64-cu13", platform = "linux-64", cuda = "13.2", glibc = "2.39" },
+    { name = "linux-64-cu13", subdir = "linux-64", cuda = "13.2", glibc = "2.39" },
 ]
 
 # https://pixi.prefix.dev/latest/workspace/environment/#activation
