@@ -32,26 +32,39 @@ hf download --local-dir ./Z-Image-Turbo hf://black-forest-labs/FLUX.1-schnell/ae
 
 ---
 
-## Krea-2 Turbo（T2I，PRO6000 部署中）
+## Krea-2 Turbo（T2I，PRO6000 已部署）
 
 * Krea，12.9B 单流 MMDiT（Qwen3-VL-4B 编码器 + Qwen-Image 系 VAE），8 步蒸馏
-* 仓库: **`unsloth/Krea-2-Turbo`**（官方 `krea/Krea-2-Turbo` 的完整镜像，
-  文件树逐文件一致；官方仓库 gated，申请通过后可直接换用，布局相同）
-   - 月下载 437K（官方 86.8K），2026-08-05 更新
-   - ⚠️ 第三方镜像，文件清单/大小已核对，未逐字节校验 hash
-* 仓库内含两套 DiT 存放（内容相同）：`transformer/` 分片（SGLang 用）
-  和 `turbo.safetensors` 单文件（官方 OSS 代码用）——**排除单文件，省 24.5G**
+* 仓库: **ModelScope `krea/Krea-2-Turbo`**（官方 org 镜像，与 HF 官方仓库同布局；
+  HF 直连 `krea/Krea-2-Turbo` gated 需申请，`unsloth/Krea-2-Turbo` 为非 gated 第三方镜像）
+   - 选 ModelScope 的原因: PRO6000 出口实测 huggingface.co 不通、hf-mirror 单连接
+     2.1MB/s，ModelScope 单连接 9MB/s、4 并行 ~38MB/s（34G 约 15min）
+   - ⚠️ 仓库内含两套 DiT 存放（内容相同）：`transformer/` 分片（SGLang 用）
+     和 `turbo.safetensors` 单文件（官方 OSS 代码用）——**排除单文件，省 24.5G**
 
 ```
-hf download unsloth/Krea-2-Turbo \
-  --local-dir /data/huggingface-downloads/Krea-2-Turbo \
-  --exclude "turbo.safetensors"
+# ModelScope 文件 URL 直下（resolve/master/<path>），wget -c 断点续传
+# 3 transformer 分片 + text_encoder 并行拉，其余小文件补齐
+hf download --local-dir /data/huggingface-downloads/Krea-2-Turbo \
+  krea/Krea-2-Turbo --exclude "turbo.safetensors"   # 若 modelscope CLI 可用
 ```
 
-* 落位: PRO6000 `/data/huggingface-downloads/Krea-2-Turbo/`（~33.2G：
-  DiT 24.46G + 编码器 8.26G + VAE 0.47G，BF16）
-* 用法: SGLang Diffusion 原生 `Krea2Pipeline`（sglang ≥0.5.13），
+* 落位: PRO6000 `/data/huggingface-downloads/Krea-2-Turbo/`（~34G：
+  DiT 24.5G + 编码器 8.3G + VAE 0.5G，BF16，18 文件）
+* 用法: SGLang Diffusion 原生 `Krea2Pipeline`（sglang ≥0.5.13；本环境 0.5.23），
   8 步 / guidance 1.0；参考 H200 单图 1.56s、峰值显存 37.5G → 96G 单卡全驻留
+
+### 官方风格 LoRA（krea org，9 个，各 447MB）
+
+`huggingface.co/collections/krea/krea-2-loras`（2026-06-23，开放权重发布次日）：
+retroanime（下载 3.5K，触发词 `Purple retro anime style`）、darkbrush、
+softwatercolor、dotmatrix、sunsetblur、neondrip、rainywindow、vintagetarot、
+kidsdrawing。
+
+* 推理挂 Turbo（`transformer.load_lora_adapter`），训练在 RAW 上；
+  LoRA 权重 1.0、8 步、guidance 0.0
+* ⚠️ SGLang `Krea2Pipeline` 的 LoRA 支持待验证（Z-Image/Qwen-Image 家族确认有）；
+  不支持时走 ComfyUI（Comfy-Org/Krea-2 全家桶自带 LoRA + 工作流）
 
 * 许可证: **Krea 2 Community License**（非 Apache）——商用需 <$1M 年营收
   且 <50 席位；对外部署强制要求内容过滤（协议 §4.2）。本地研发使用无碍，
