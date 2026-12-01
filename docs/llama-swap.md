@@ -167,3 +167,28 @@ PRO6000 为双路（无 NVLink）：GPU 0-3 挂 NUMA node 0，GPU 4-7 挂 node 1
     恢复 SGLang LLM 条目且需要 Drafted/Decode 列，按当时上游 tag
     重新生成（v269 起触点在 `internal/server/usage/` 的按后端
     extractor 与 metrics 中间件的 `responseBodyCopier`）。
+
+## T2I 接入要点（SGLang Diffusion）
+
+`krea-2-turbo` 条目（`group4`，GPU 0）落地时踩到的坑，后续 T2I/视频模型复用：
+
+1. **端口不能用 `${PORT}` 宏**：diffusion serve 的 offline broker 固定绑定
+   `--port + 1`，而 `${PORT}` 宏按模型顺序连续分配（16000+），相邻模型
+   （含 LLM 服务）会撞上 broker 端口。实测 krea 分到 16002、broker 要
+   16003，恰好是 27B 服务的端口 → broker 绑不上直接静默退出，
+   `/health` 永久 503（日志只有 `Offline request broker exited`）。
+   约定：T2I 模型用固定奇数端口 **16101 / 16103 / 16105 ...**（+1 留给 broker）。
+2. **固定端口必须显式 `proxy`**：cmd 不含 `${PORT}` 时，llama-swap 校验
+   报 `proxy uses ${PORT} but cmd does not`，**整个 reload 被拒绝、继续用旧配置**。
+   条目里写 `proxy: "http://127.0.0.1:<port>"`。
+3. **`-watch-config` 的 reload 会重启模型**：不是纯配置刷新。实测两次推送
+   都把在跑的 27B 停掉重启（22:59、23:41）——改配置前要按维护窗口对待，
+   别在有人用的时候推。
+4. **启动可能偶发卡死**：23:41 那次 27B 重启在 Triton JIT 阶段 EngineCore
+   崩溃，留下僵尸进程（`ps` STAT=Z）+ 挂住的 APIServer，GPU 显存只有 3MiB、
+   日志停在 `jit_monitor` 警告。判断方法：进程 Z 态 + `nvidia-smi` 无 compute
+   app。处理：kill APIServer（僵尸随父进程回收），请求经 llama-swap 重新拉起。
+5. **出图响应**：OpenAI 格式，`data[0]` 同时给相对 URL
+   （`/v1/images/<id>/content`）和 `file_path`（服务器绝对路径）。llama-swap
+   只按请求体里的 model 路由，GET 该 URL 无法路由（404）——取图用
+   `file_path` 直读，或直连上游端口。

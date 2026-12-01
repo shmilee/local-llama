@@ -62,8 +62,11 @@ hf download --local-dir /data/huggingface-downloads/Krea-2-Turbo \
   本地 pixi.toml 已加 `extras = ["diffusion"]`（84960f7），PRO6000 环境暂以
   pip 补齐，仓库同步后重建环境即正
 * llama-swap 接入: `config/llama-swap-config-PRO6000.yaml` 条目
-  `krea-2-turbo`（group4，GPU 0，OpenAI `/v1/images/generations`）——
-  仅本地仓库提交，服务器配置待维护窗口同步
+  `krea-2-turbo`（group4，GPU 0，固定端口 16101 + 显式 proxy，
+  OpenAI `/v1/images/generations`）
+* **2026-12-02 经 llama-swap 端到端验证通过**：冷启动请求 43s 返回出图
+  （OpenAI 格式，`file_path` 落盘 `outputs/`），出图见 `tests-pics/krea2-via-llama-swap.jpg`
+* 端口分配/broker/reload 重启等接入坑见 `docs/llama-swap.md`「T2I 接入要点」
 
 ### 官方风格 LoRA（krea org，9 个，各 447MB）
 
