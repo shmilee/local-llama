@@ -95,3 +95,35 @@ kidsdrawing。
 * **MiniMax-H3**（33B dense，视频+音频一体，2026-08-03 开放权重）：
   SGLang Diffusion 原生 pipeline；pruned INT8 权重 ~42.5G（全精 BF16 更大），
   96G 单卡可驻留。下载记录届时补在本节。
+
+---
+
+## MiniMax-H3（视频+音频，PRO6000 已验证）
+
+* 33B dense（~13B AdaLN 分支纯推理可不加载，官方 README 架构声明），
+  视频+音频联合生成，768 短边 / 24fps / 32kHz 立体声，时长 4–15s
+* 权重组合（2026-12-02 落地，单卡 96G 首跑方案；官方 README + SGLang
+  cookbook 双重依据，官方仅发布 BF16、量化文件为 Comfy-Org 社区重打包）:
+   - DiT: `Comfy-Org/MiniMax-H3` → `diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors` (20.97GB)
+   - 文本编码器: 同仓库 `text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` (15.69GB)
+   - video/audio VAE + 骨架配置（含自定义 VAE 代码）: 官方 `MiniMax/MiniMax-H3`
+     `FL2VA/video_vae/source/model.safetensors` (10.4GB) + `FL2VA/audio_vae/` + config/tokenizer
+   - 落位: `/data/huggingface-downloads/MiniMax-H3/`（**无根 model_index.json**，
+     FL2VA/ 子目录布局）+ `MiniMax-H3-comfy/`（量化 DiT/TE）
+   - SGLang 覆盖: `--transformer-weights-path` + `--component-weights-paths.text_encoder`，
+     **不加** `--quantization`（权重自描述）；CC 12.0 走原生 INT8 ConvRot JIT
+* **2026-12-02 实测**（RTX PRO 6000 单卡，SGLang 0.5.23）:
+   - 服务 130s 就绪（含 warmup 2 步 64.7s）
+   - 5s 1344×768：denoise 406s（8.1s/step）+ 解码 5.7s，端到端 **423s（~7min）**
+   - 10s 同规格：denoise 1377s（27.5s/step）+ 解码，端到端 **1421s（~24min）**
+     —— full attention 二次方缩放（帧数 ×1.94 → 步时 ×3.4），官方稀疏注意力未开源
+   - **官方 A/B 通过**：官方 `reproducible-768p-t2va-request.sh`（三字段
+     Context-IR prompt、seed 0、50 步默认）原样打本地服务，与官方参考片
+     `assets/t2va.mp4` 帧级对比（`tests-pics/frame_{official,ours}_{a,b}.png`、
+     `h3-ab-*.mp4`）：构图/人物/服饰/光影高度一致，无可见量化伪影；
+     规格一致 h264 1344×768 + AAC 32kHz 立体声 10.125s
+* ⚠️ 合规：minimax-h3-community-license，**开放权重地域限定 EU/UK/韩/US**，
+  其他地区商用需 form 申请（platform.minimax.io/h3-license）；本地研发无碍
+* ⚠️ 运行依赖：ffmpeg + ffprobe（sglang-cuda 环境已含，b0be333）
+* llama-swap 接入待维护窗口：端口 16103（broker 16104）、`/v1/videos`
+  异步 job API（POST 提交 → GET /v1/videos/{id} 轮询 → GET /content 取 mp4）
