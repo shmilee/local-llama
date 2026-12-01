@@ -808,6 +808,9 @@ models:
       --num-gpus 1
     env:
       - "CUDA_VISIBLE_DEVICES=0"
+    # 固定端口必须显式 proxy（llama-swap 校验：cmd 不用 ${PORT} 时
+    # proxy 不能引用 ${PORT}，否则 reload 被整体拒绝）
+    proxy: "http://127.0.0.1:16101"
     description: "T2I model (12.9B MMDiT, 8 steps) from Krea, SGLang Diffusion (Krea2Pipeline)"
     aliases:
       - "Krea-2-Turbo"
