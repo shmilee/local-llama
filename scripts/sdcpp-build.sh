@@ -20,8 +20,18 @@ BUILD_DIR="${SDCPP_BUILD_DIR:-build-$BACKEND}"
 
 case "$BACKEND" in
     cuda)
+        # ⚠️ CMAKE_CUDA_ARCHITECTURES 必须显式传给顶层 configure：
+        # sd.cpp 的 SD 目标 enable_language(CUDA) 后只设 CUDA_STANDARD，
+        # 不设置架构 → src/core/cuda/*.cu（cute_attention/i8_gemm 等 CUTLASS
+        # 内核）落到 nvcc 默认 sm_75，Blackwell(sm_120) 上 cp.async 分支编译成
+        # invalid-control 桩 → 大 token 数（Qwen-Image 2.1 @1024²≈4096 token）
+        # 运行时 CUDA 上下文损坏崩溃（上游 issue #2345，2026-12-03 实测复现，
+        # 加此参数重编后 cute 内核为 sm_120a，FA 开/关均正常）。
+        # 用 native 与 ggml 的自动探测一致；临时救急可用运行时
+        # GGML_CUDA_DISABLE_CUTE_FATTN=1（走非融合注意力，功能正常但更慢）。
         BACKEND_FLAGS=(
             -DSD_CUDA=ON
+            -DCMAKE_CUDA_ARCHITECTURES=native
         )
         ;;
     vulkan)

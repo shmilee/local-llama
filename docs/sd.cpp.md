@@ -44,6 +44,17 @@ tarball ~7MB 处 EOF、git fetch-pack ~8MB 失败、gh-proxy 镜像 ~2.6MB 失�
 
 ## 构建选项（sdcpp-build.sh）
 
+> ⚠️ **CUDA 后端在 Blackwell(sm_120) 上的必改项**（上游 issue #2345，
+> 2026-12-03 在 PRO6000 实测复现并修复）：sd.cpp 主库 `enable_language(CUDA)`
+> 后未给 SD 目标设 `CUDA_ARCHITECTURES`，`src/core/cuda/*.cu`（cute_attention /
+> i8_gemm 等 CUTLASS 内核）落到 nvcc 默认 **sm_75**；Blackwell 上 JIT 后
+> `cp.async` 分支是 invalid-control 桩，DiT 注意力 token 数 >~1k
+> （Qwen-Image 2.1 @1024² = 4096 token）即崩溃（cp.async 刷屏 + 粘性 CUDA 错误）。
+> `sdcpp-build.sh` 已对 cuda 后端加 `-DCMAKE_CUDA_ARCHITECTURES=native`。
+> 临时救急（不改构建）：运行时 `GGML_CUDA_DISABLE_CUTE_FATTN=1`
+> 走非融合注意力，功能正确但更慢。已用 `cuobjdump --list-elf` 验证
+> cute_attention.cu.o 编译产物为 sm_120a。
+
 | 选项 | 取值 | 说明 |
 | ---- | ---- | ---- |
 | `SD_VULKAN` / `SD_CUDA` | 由 `$SDCPP_BACKEND` 决定 | ggml 后端 |

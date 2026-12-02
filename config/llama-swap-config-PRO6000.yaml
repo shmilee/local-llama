@@ -880,6 +880,46 @@ models:
       tools: false
       reranker: false
 
+  # 8s. qwen21 — Qwen-Image 2.1 Turbo T2I（sd.cpp server, CUDA）
+  # - 文字渲染最强档（中文海报/信息图）；~7B 单流 DiT，8 步蒸馏，
+  #   F16 denoiser + Qwen3-VL-8B Q8_0 编码器 + 2.1 VAE，整链 ~23G 显存
+  # - 权重: docs/diffusion-models.md「Qwen-Image 2.1 Turbo」
+  #   （F16-only 决策：96G 卡量化无收益，base 版放弃）
+  # - 生成默认值直接进 sd-server 启动参数（sigmas 预设非 SDAPI body 字段）
+  # - 1024² 实测 6.6s/图（8 步，CUDA，2026-12-03）
+  # - ⚠️ 依赖 sdcpp-cuda 构建含 -DCMAKE_CUDA_ARCHITECTURES=native
+  #   （cute 内核 sm_75 桩在 Blackwell 崩溃，上游 issue #2345，已修）
+  "qwen-image-2.1-turbo":
+    cmd: |
+      pixi run -m ${env.HOME}/local-llama -e sdcpp-cuda sd-server
+      --listen-ip 127.0.0.1 --listen-port 16105
+      --diffusion-model ${models_dir}/Qwen-Image-2.1-Turbo/qwen-image-2.1-turbo-F16.gguf
+      --llm ${models_dir}/Qwen-Image-2.1-Turbo/Qwen3VL-8B-Instruct-Q8_0.gguf
+      --vae ${models_dir}/Qwen-Image-2.1-Turbo/qwen_image_2.1_vae_bf16.safetensors
+      --steps 8 --cfg-scale 1.0 --sampling-method euler --sigmas qwen-image-2.1-turbo
+    env:
+      - "CUDA_VISIBLE_DEVICES=0"
+    proxy: "http://127.0.0.1:16105"
+    description: "T2I model (~7B DiT, 8 steps) from Alibaba Qwen, sd.cpp CUDA, best-in-class Chinese text rendering"
+    aliases:
+      - "Qwen-Image-2.1-Turbo"
+    metadata:
+      port: 16105
+      note: "The ${MODEL_ID} is running on port 16105, SDAPI txt2img + OpenAI /v1/images/generations"
+    ttl: 36000
+    sendLoadingState: true
+    timeouts:
+      connect: 30
+      keepalive: 30
+      responseHeader: 600 # 10min 冷加载 ~1min + 稳态 6.6s/图，留余量
+      tlsHandshake: 10
+      idleConn: 90
+    capabilities:
+      in: [text]
+      out: [image]
+      tools: false
+      reranker: false
+
 
 # hooks: a dictionary of event triggers and actions
 # - optional, default: empty dictionary
@@ -1000,6 +1040,7 @@ routing:
           members:
             - "krea-2-turbo"
             - "minimax-h3"
+            - "qwen-image-2.1-turbo"
 
       # The matrix lists the model combinations that are allowed to run
       # concurrently. When a model is requested, the solver makes room for it

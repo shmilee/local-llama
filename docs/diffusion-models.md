@@ -138,3 +138,36 @@ kidsdrawing。
 * ⚠️ 运行依赖：ffmpeg + ffprobe（sglang-cuda 环境已含，b0be333）
 * llama-swap 已接入：`minimax-h3` 条目（group4，端口 16103 + broker 16104、GPU 0），`/v1/videos`
   异步 job API（POST 提交 → GET /v1/videos/{id} 轮询 → GET /content 取 mp4）
+
+---
+
+## Qwen-Image 2.1 Turbo（T2I，PRO6000 已验证）
+
+* 阿里，~7B 单流 DiT（2.1 代较初代 20B 大幅瘦身：Q8 GGUF 仅 7.6GB）+
+  Qwen3-VL-8B-Instruct 文本编码器 + 2.1 专用 VAE；**文字渲染最强档**，
+  8 步蒸馏（sigmas 预设）
+* 精度决策（2026-12-03，用户定）：**F16-only**——96G 卡上量化零收益
+  （整链 F16 仅 ~23G）；base（50 步质量版）放弃；Q8_0 denoiser 不留对照。
+  TE 用 Q8_0 即可（sd.cpp 官方文档档位；有实测警告 TE 降到 Q4 会明显漂移）
+* 权重（hf-mirror/ModelScope 均可，落位
+  `/data/huggingface-downloads/Qwen-Image-2.1-Turbo/`）：
+   - `unsloth/Qwen-Image-2.1-Turbo-GGUF` → `qwen-image-2.1-turbo-F16.gguf`
+     = 14,230,275,904 B（选择依据：unsloth 该系 GGUF 下载量第一，
+     README 带 LPIPS 质量阶梯；AtomicChat/leejet 为次选/回退）
+   - `Qwen/Qwen3-VL-8B-Instruct-GGUF` → `Qwen3VL-8B-Instruct-Q8_0.gguf`
+     = 8,709,519,456 B（sd.cpp 官方文档点名的 Qwen 官方仓库；
+     配套 `mmproj-*.gguf` 752MB 为图像编辑预留，未下载）
+   - `Comfy-Org/Qwen-Image-2.1` → `vae/qwen_image_2.1_vae_bf16.safetensors`
+     = 675,509,688 B（2.1 VAE 与初代/Wan2.2 VAE 不通用）
+* **2026-12-03 PRO6000 实测**（sd.cpp CUDA，sdcpp-cuda 环境）:
+   - `sd-cli`：1024²/8 步 **6.6s**（中文海报三层文字全对，见
+     `test-results/tests-pics/qwen-image-2.1-turbo-test.png`）
+   - `sd-server` + OpenAI `/v1/images/generations`：**4.4s**，b64 直回
+     （"重庆森林/面馆"霓虹中文全对，`...-server-test.png`）
+* 标准参数：`--steps 8 --cfg-scale 1.0 --sampling-method euler
+  --sigmas qwen-image-2.1-turbo`（sigmas 是启动参数，非 SDAPI body 字段）
+* llama-swap: `config/llama-swap-config-PRO6000.yaml` `qwen-image-2.1-turbo`
+  （group4，端口 16105 + 显式 proxy，GPU 0）——**本地已提交，待维护窗口推送**
+* ⚠️ **Blackwell 构建要求**：sd.cpp 的 CUTLASS 内核必须用
+  `-DCMAKE_CUDA_ARCHITECTURES=native` 编译（上游 issue #2345：SD 目标默认
+  sm_75 → sm_120 上 cp.async 桩崩溃；修复过程与验证见 docs/sd.cpp.md）
