@@ -220,7 +220,7 @@ libgomp = "*"
 CMAKE_PREFIX_PATH = "$CONDA_PREFIX"
 
 # stable-diffusion.cpp 版本号（对应 GitHub release tag，master-NNNN-<sha> 风格）
-SDCPP_VERSION = "master-1086-465adf3"
+SDCPP_VERSION = "master-1171-f93d45b"
 # 注意：SDCPP_BACKEND 只在各后端 feature 中定义（与 LLAMACPP_BACKEND 同理，
 # 多个 feature 定义同名环境变量时 feature 列表靠前者获胜）
 # SDCPP_BUILD_DIR 为可选覆盖项（sdcpp-build.sh 默认派生 build-$BACKEND）

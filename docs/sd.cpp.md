@@ -26,7 +26,7 @@ pixi run   -e sdcpp-cuda   sdcpp-verify
 ```
 
 版本与构建细节见 `pixi.toml` 的 feature 注释（当前
-`SDCPP_VERSION = "master-1086-465adf3"`，2026-11-10 发布）。
+`SDCPP_VERSION = "master-1171-f93d45b"`，2026-12-01 发布）。
 
 ### 源码获取（国内网络要点）
 
@@ -58,8 +58,8 @@ tarball ~7MB 处 EOF、git fetch-pack ~8MB 失败、gh-proxy 镜像 ~2.6MB 失�
 
 ## sd-server 端点（llama-swap 集成点）
 
-源码 `examples/server/routes_*.cpp` 核实（master-1006-0886f11 起路由文件集
-至 1086 未变）:
+源码 `examples/server/routes_*.cpp` 核实（master-1006-0886f11 起，至 1171
+核心路由集不变；1171 新增 routes_dgl / routes_media，与 llama-swap 无关）:
 
 * OpenAI 兼容: `GET /v1/models`、`POST /v1/images/generations`、`POST /v1/images/edits`
 * SDAPI 兼容: `POST /sdapi/v1/txt2img`、`POST /sdapi/v1/img2img`、
