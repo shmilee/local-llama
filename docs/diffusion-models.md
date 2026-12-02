@@ -77,10 +77,21 @@ kidsdrawing。
 
 * 推理挂 Turbo（`transformer.load_lora_adapter`），训练在 RAW 上；
   LoRA 权重 1.0、8 步、guidance 0.0
-* SGLang 支持已确认（0.5.23 源码）：`Krea2Pipeline` 继承 `LoRAPipeline`，
-  serve 端点 `POST /set_lora {lora_path, strength: 1.0}` 切换后
-  `/v1/images/generations` 生效（服务端状态，非逐请求；另有
-  /list_loras、/merge_lora_weights）
+* SGLang 支持已确认并实测通过（2026-12-03）：`Krea2Pipeline` 继承 `LoRAPipeline`；
+  端点带 `/v1` 前缀（源码 `common_api.py` router prefix，**不是**裸 `/set_lora`）：
+  ```
+  # llama-swap 不转发无 model 字段的控制端点，需直连上游端口（krea=16101）
+  curl -X POST http://127.0.0.1:16101/v1/set_lora -H 'Content-Type: application/json' -d '{
+    "lora_nickname":"retroanime",
+    "lora_path":"/data/huggingface-downloads/Krea-2-LoRAs/retroanime.safetensors",
+    "target":"all","strength":1.0}'
+  # 之后正常 POST /v1/images/generations，prompt 带上触发词
+  #   （retroanime: "Purple retro anime style"）
+  # 换风格=再 POST 一次 /v1/set_lora（热切换已实测，无需重启，5.8-9.9s/图无减速）
+  ```
+* **9 个官方 LoRA 已全部落 PRO6000**: `/data/huggingface-downloads/Krea-2-LoRAs/`
+  （ModelScope `krea/Krea-2-LoRA-<style>`，各 469MB；实测 retroanime/darkbrush
+  两例风格正确，出图见 `test-results/tests-pics/krea-*-lora.png`）
 
 * 许可证: **Krea 2 Community License**（非 Apache）——商用需 <$1M 年营收
   且 <50 席位；对外部署强制要求内容过滤（协议 §4.2）。本地研发使用无碍，

@@ -800,6 +800,10 @@ models:
   # - 2026-12-01 PRO6000 冒烟通过：1024² 8 步 14.5s（denoise 均 1.31s/step
   #   + decode 1.2s），attention=torch_sdpa，text_encoder 原生 host mmap
   # - 客户端: OpenAI 兼容 /v1/images/generations（model: krea-2-turbo）
+  # - LoRA 风格: 直连上游 POST http://127.0.0.1:16101/v1/set_lora
+  #   {lora_nickname, lora_path, strength}（llama-swap 不转发该控制端点；
+  #   9 个官方 LoRA 在 /data/huggingface-downloads/Krea-2-LoRAs/，
+  #   热切换与风格效果 2026-12-03 已实测，详见 docs/diffusion-models.md）
   "krea-2-turbo":
     cmd: |
       pixi run -m ${env.HOME}/local-llama -e sglang-cuda sglang serve
