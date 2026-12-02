@@ -125,5 +125,5 @@ kidsdrawing。
 * ⚠️ 合规：minimax-h3-community-license，**开放权重地域限定 EU/UK/韩/US**，
   其他地区商用需 form 申请（platform.minimax.io/h3-license）；本地研发无碍
 * ⚠️ 运行依赖：ffmpeg + ffprobe（sglang-cuda 环境已含，b0be333）
-* llama-swap 接入待维护窗口：端口 16103（broker 16104）、`/v1/videos`
+* llama-swap 已接入：`minimax-h3` 条目（group4，端口 16103 + broker 16104、GPU 0），`/v1/videos`
   异步 job API（POST 提交 → GET /v1/videos/{id} 轮询 → GET /content 取 mp4）

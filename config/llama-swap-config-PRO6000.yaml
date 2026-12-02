@@ -831,6 +831,51 @@ models:
       tools: false
       reranker: false
 
+  # 7v. h3 — MiniMax-H3 视频+音频生成（SGLang Diffusion, MiniMaxH3Pipeline）
+  # - 33B dense，FL2VA 分区，768 短边 / 24fps / 32kHz 立体声，4-15s
+  # - 权重组合（docs/diffusion-models.md 有清单）: Comfy-Org pruned INT8 ConvRot
+  #   DiT + NVFP4-AWQ 文本编码器（weight-only 覆盖，不加 --quantization）
+  #   + 官方 base VAE；CC 12.0 走原生 INT8 JIT
+  # - 端口同 T2I 约定：固定 16103（broker 16104），远离 ${PORT} 块
+  # - API: OpenAI 风格 /v1/videos 异步 job（POST 提交秒回 job id →
+  #   GET /v1/videos/{id} 轮询 → GET /v1/videos/{id}/content 取 mp4），
+  #   故 responseHeader 短即可；capabilities.out 无 video 枚举，用 image 占位
+  # - 实测单卡：5s 端到端 ~7min，10s ~24min（full attention 二次方缩放）
+  # - ffmpeg/ffprobe 由 sglang-cuda 环境提供（b0be333）
+  "minimax-h3":
+    cmd: |
+      pixi run -m ${env.HOME}/local-llama -e sglang-cuda sglang serve
+      --host 127.0.0.1 --port 16103
+      --model-path ${models_dir}/MiniMax-H3
+      --model-variant fl2va
+      --transformer-weights-path ${models_dir}/MiniMax-H3-comfy/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors
+      --component-weights-paths.text_encoder ${models_dir}/MiniMax-H3-comfy/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors
+      --num-gpus 1
+      --performance-mode speed
+    env:
+      - "CUDA_VISIBLE_DEVICES=0"
+      - "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True"
+    proxy: "http://127.0.0.1:16103"
+    description: "Video+audio generation model (33B dense, FL2VA) from MiniMax, SGLang Diffusion, 768p 24fps"
+    aliases:
+      - "MiniMax-H3"
+    metadata:
+      port: 16103
+      note: "The ${MODEL_ID} is running on port 16103, async /v1/videos job API, 768p 24fps, 5s~7min / 10s~24min"
+    ttl: 36000
+    sendLoadingState: true
+    timeouts:
+      connect: 30
+      keepalive: 30
+      responseHeader: 300 # 5min 视频 job 提交秒回，留足冷启动余量
+      tlsHandshake: 10
+      idleConn: 90
+    capabilities:
+      in: [text]
+      out: [image]
+      tools: false
+      reranker: false
+
 
 # hooks: a dictionary of event triggers and actions
 # - optional, default: empty dictionary
@@ -950,6 +995,7 @@ routing:
           persistent: false
           members:
             - "krea-2-turbo"
+            - "minimax-h3"
 
       # The matrix lists the model combinations that are allowed to run
       # concurrently. When a model is requested, the solver makes room for it
