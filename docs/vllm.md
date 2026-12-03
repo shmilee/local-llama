@@ -4,15 +4,35 @@
 安装与验证见 `docs/pixi-environments.md`。
 recipe 参考: <https://recipes.vllm.ai/Qwen/Qwen3.8-27B?hardware=rtx_pro_6000>
 
-## 版本 pin（vLLM 0.34.0）
+## 版本策略（commit 预编译 wheel，2026-12-03 起）
 
-* 严格 pin `torch==2.14.0 / torchaudio==2.11.0 / torchvision==0.29.0 / torchcodec>=0.14`
-  （cu130 构建，`+cu130` 本地版本号；0.33 与 0.34 的 torch 系 pin 相同）。
-* `flashinfer-python==0.7.3`（0.33 为 0.7.2.post1）、`transformers>=5.16.1,<5.23.0`。
-* **`huggingface_hub>=2.0.0`（大版本跳 2.x）**、`tokenizers>=0.23.3`、
-  `mistral-common>=1.13.0`（0.34 新硬依赖，由 vllm pin 自动带入）。
+vllm-cuda 不再 pin PyPI 稳定版：选 vLLM main 上 **CI 全绿的 commit**，用
+wheels.vllm.ai 的官方预编译 wheel（BuildKite 每次 push 到 main 自动构建，
+非 GitHub Actions；per-commit 路径存 S3，不随 /nightly 滚动删除）。
+**下载机制**：`scripts/vllm-download-wheel.sh` 把 wheel 预置到 `download/`
+（幂等 + sha256 校验 + 断点续传，可走 http_proxy——直连 S3 在国内不稳），
+feature 级 `find-links = [{ path = "download" }]` 本地解析，lock 记录
+`./download/...` 相对路径（可移植，与 workspace 级 torch 镜像 find-links
+并集合并）——pixi install/run 全程不碰 S3。
+升级 = 选新 commit → 改四处（version pin + activation 的
+VLLM_WHEEL_{COMMIT,VERSION,SHA256}）→ 跑下载脚本 → `pixi lock`。
+原 vllm-nightly 独立环境（inkling2 专用）已并入 vllm-cuda 并退役。
+
+* 当前 pin（2026-12-03 选）：`0.35.0rc1.dev85+gcd1ee5c4b`（commit
+  `cd1ee5c4b`，CI 33 checks 全绿；0.35 dev 线，含 inkling2 完整包）。
+  版本号 = setuptools-scm：`<最近 tag>.dev<距 tag 提交数>+g<short sha>`。
+* torch 系 cu132 栈（官方构建口径，wheel 内扩展要求 nvidia runtime ≥13.2，
+  cu130 栈不兼容）：`torch==2.14.0+cu132 / torchaudio==2.11.1+cu132 /
+  torchvision==0.29.2+cu132 / torchcodec==0.17.0+cu132`。
+* gcc/gxx 钉 15（cu132 的 nvcc 13.2.78 host_config 不支持 gcc 16，
+  flashinfer JIT 实测 #error）。
+* `flashinfer-python` 由 wheel METADATA pin（dev85 → 0.7.6）。
+* `huggingface_hub>=2.0.0`（0.34 起的大版本跳 2.x）、`tokenizers>=0.23.3`、
+  `mistral-common>=1.13.0`，由 vllm pin 自动带入。
 * torch wheel 依赖的 `nvidia-*-cu13` pip 包自带 CUDA 运行时/头文件/nvcc，
   环境内不依赖系统 `/usr/local/cuda`，唯一系统依赖是 NVIDIA 驱动（`libcuda.so.1`）。
+* 风险备注：commit wheel = 0.35 发布前代码（dev 线）；所选 commit CI 全绿，
+  但无 release 级回归。0.35.0 稳定版上 PyPI 后建议迁回稳定版。
 
 ## vLLM 0.34 升级注意事项（官方 release notes 核对）
 

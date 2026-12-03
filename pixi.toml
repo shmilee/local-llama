@@ -34,7 +34,8 @@
 #   pixi run -e maya-cuda maya-pack        # 从已下载的模型目录生成 DeepSeek pack
 #   pixi run -e maya-cuda maya-path        # 打印 maya 启动器绝对路径
 #
-#   pixi install -e vllm-cuda              # 安装 vLLM 环境（PyPI 最新版 + torch cu130）
+#   bash scripts/vllm-download-wheel.sh         # 预下载 vLLM 预编译 wheel 到 download/（可走代理）
+#   pixi install -e vllm-cuda              # 安装 vLLM 环境（wheel 从 download/ 本地安装 + torch cu132）
 #   pixi run -e vllm-cuda vllm-cuda-prepare      # 整理 pip nvidia 包为标准 CUDA toolkit 布局
 #   pixi run -e vllm-cuda vllm-cuda-verify       # 验证安装（import/CUDA + 工具链 + flashinfer JIT）
 #
@@ -88,7 +89,7 @@ find-links = [
     { url = "https://mirror.sjtu.edu.cn/pytorch-wheels/cu130/torchvision" },
     { url = "https://mirror.sjtu.edu.cn/pytorch-wheels/cu130/torchcodec" },
     { url = "https://mirrors.aliyun.com/pytorch-wheels/cu130" },
-    # cu132 目录（vllm-nightly 用：vLLM nightly 官方按 CUDA 13.2 构建，与平台
+    # cu132 目录（vllm-cuda 用：vLLM 官方按 CUDA 13.2 构建，与平台
     # 声明 cuda=13.2 匹配；南大/上交镜像均全量同步。官方源:
     # https://download.pytorch.org/whl/cu132）
     { url = "https://mirrors.nju.edu.cn/pytorch/whl/cu132/torch" },
@@ -515,11 +516,12 @@ nvidia-nvtx = "==13.2.86"
 
 
 # ============================================================
-# Feature: vLLM (PyPI, CUDA 13 后端)
+# Feature: vLLM (官方 commit 预编译 wheel, CUDA 13.2 后端)
 #
-# 直接从 PyPI 安装（conda-forge 无对应包）。vLLM 严格 pin torch 版本，
-# PyPI 默认 torch wheel 是 CUDA 12 构建，因此 torch 系四件套须显式
-# 从 download.pytorch.org 的 cu130 index 取。
+# vLLM 取自 wheels.vllm.ai 的 per-commit 构建（BuildKite 每次 push 到
+# main 自动编译；选 CI 全绿的 commit，版本策略详见 pypi-dependencies
+# 注释）。torch 系四件套显式 pin cu132 构建（官方构建口径），从
+# download.pytorch.org 的 cu132 镜像取（workspace find-links）。
 #
 # CUDA 运行时与编译工具链全部自包含于 torch wheel 依赖的 nvidia-*-cu13
 # pip 包（site-packages/nvidia/cu13/），不依赖系统 /usr/local/cuda，
@@ -533,9 +535,12 @@ platforms = ["linux-64-cu13"]
 
 [feature.vllm-cuda.dependencies]
 python = "3.12.*"
-# flashinfer JIT 与 torch cpp_extension 的 host 编译器。
+# gcc/gxx 钉 15：cu132 栈的 cuda_toolkit-13.2.x 元包硬 pin nvidia-cuda-nvcc
+# 13.2.78，其 host_config 不支持 gcc 16（flashinfer JIT 探针实测 #error）。
 # nvcc 的 -ccbin 默认指向 $CUDA_HOME/bin，与 CXX 保持同一编译器。
-gxx_linux-64 = ">=13"
+# （15.3 与 nvcc 13.2 组合在 llamacpp-cuda 环境已验证可编译 CUDA 代码）
+gcc_linux-64 = "15.*"
+gxx_linux-64 = "15.*"
 
 [feature.vllm-cuda.activation.env]
 # vLLM 的 has_flashinfer() 用 shutil.which("nvcc")（PATH 查找）判断
@@ -552,25 +557,45 @@ CXX = "x86_64-conda-linux-gnu-g++"
 # flashinfer 对 SM12.x 默认要求 CUDA>=12.9（compute_120f）。
 # 显式指定 12.0a 匹配 Blackwell (SM120) 硬件。
 FLASHINFER_CUDA_ARCH_LIST = "12.0a"
-# PyPI 的 nvidia-cuda-nvcc (13.4) 与 nvidia-cuda-runtime (13.0) 版本独立，
-# CCCL 头文件的编译器/工具链 minor 一致性检查会误报。
-# 用官方 define 关闭（13.4 编译 13.0 头文件无实际兼容问题）。
+# nvidia-cuda-nvcc 与 nvidia-cuda-runtime 的 pip 版本号独立（cu132 栈：
+# nvcc 13.2.78 / runtime 13.2.x），CCCL 头文件的编译器/工具链 minor
+# 一致性检查会误报。用官方 define 关闭（minor 混编无实际兼容问题）。
 FLASHINFER_EXTRA_CUDAFLAGS = "-DCCCL_DISABLE_CTK_COMPATIBILITY_CHECK"
+# vLLM 预编译 wheel 下载参数（scripts/vllm-download-wheel.sh 消费；缺省值同
+# 步于下面 version pin，升级时四处一起改，见 pypi-dependencies 注释）
+VLLM_WHEEL_COMMIT = "cd1ee5c4b060ac709782beb2a1522f8499cc03fa"
+VLLM_WHEEL_VERSION = "0.35.0rc1.dev85+gcd1ee5c4b"
+VLLM_WHEEL_SHA256 = "1159cd54767be56e4bd024972942de9b5ba6025a6c484c7ba06c9f5b0636ff34"
+
+# vllm wheel 由 download/ 本地目录解析（先跑 scripts/vllm-download-wheel.sh
+# 预置，可走代理）；lock 记录 ./download/ 相对路径，fresh clone 下载好
+# wheel 即可离线安装——pixi 同步不碰 S3。
+[feature.vllm-cuda.pypi-options]
+find-links = [{ path = "download" }]
 
 [feature.vllm-cuda.pypi-dependencies]
-vllm = ">=0.34,<0.35"
+# vLLM 版本策略（2026-12-03 起）：pin「CI 全通过的特定 commit」的官方
+# 预编译 wheel（wheels.vllm.ai per-commit 路径由 BuildKite 每次 push 到
+# main 自动构建，S3 对象不随 /nightly 滚动删除），不等稳定版 release。
+# wheel 先由 scripts/vllm-download-wheel.sh 放进 download/（直连 S3 不稳，
+# 脚本可走代理），find-links 本地解析——pixi 安装/同步不碰 S3。
+# 升级改四处：下面 version + activation 的 VLLM_WHEEL_{COMMIT,VERSION,
+# SHA256} → 跑 vllm-download-wheel.sh → pixi lock。
+# 原 vllm-nightly 独立环境（inkling2 专用）已并入 vllm-cuda 并退役。
+# 当前：cd1ee5c4b（2026-12-03，CI 33 checks 全绿）→ 0.35.0rc1.dev85，
+# 含 inkling2 完整包。
+vllm = "==0.35.0rc1.dev85+gcd1ee5c4b"
 # vllm download-kernels（vllm-cuda-prepare 预拉 flashinfer 预编译 kernel）
 # 内部走 `python -m pip install`，pixi 环境默认不带 pip，须显式安装。
 pip = "*"
-# torch 系四件套：版本与 vLLM 的 pin 一致（0.33/0.34 均 pin torch 2.14.0 /
-# torchvision 0.29.0 / torchaudio 2.11.0 / torchcodec>=0.14，故 0.34 升级
-# torch 系无需变动）。
-# cu130 wheel 通过 workspace 级 [pypi-options] 的 find-links 从国内镜像取
-# （等价 pip --find-links），不走 index。
-torch = { version = "==2.14.0+cu130" }
-torchaudio = { version = "==2.11.0+cu130" }
-torchvision = { version = "==0.29.0+cu130" }
-torchcodec = { version = "==0.15.0+cu130" }
+# torch 系四件套：cu132 栈（vLLM 官方按 CUDA 13.2 构建，与平台声明
+# cuda=13.2 匹配；wheel 内扩展要求 nvidia runtime >=13.2，cu130 栈不兼容）。
+# 版本按 vllm wheel METADATA 的官方构建口径。wheel 走 workspace 级
+# [pypi-options] find-links 国内镜像（南大/上交 cu132 目录）。
+torch = { version = "==2.14.0+cu132" }
+torchaudio = { version = "==2.11.1+cu132" }
+torchvision = { version = "==0.29.2+cu132" }
+torchcodec = { version = "==0.17.0+cu132" }
 
 [feature.vllm-cuda.tasks]
 # 整理 pip nvidia 包为标准 CUDA toolkit 布局（symlink 视图）。幂等。
@@ -578,64 +603,6 @@ torchcodec = { version = "==0.15.0+cu130" }
 vllm-cuda-prepare = "bash $PIXI_PROJECT_ROOT/scripts/vllm-cuda-prepare.sh"
 # 安装后验证：import/CUDA 检查 + 工具链自检 + flashinfer JIT 探针。不加载大模型。
 vllm-cuda-verify = "bash $PIXI_PROJECT_ROOT/scripts/vllm-cuda-verify.sh"
-
-
-# ============================================================
-# Feature: vLLM nightly（独立环境：Inkling-2-Mini 等新架构）
-#
-# 稳定版 vLLM 在 vllm-cuda 环境（0.34，在役服务用）。nightly 环境专收
-# 稳定版尚未支持的架构（2026-11-26：inkling2_loop，官方 recipe 要求
-# >=0.35/nightly）；0.35 正式发布并验证后，该模型迁回 vllm-cuda，
-# 本环境退役。独立 solve-group，与 vllm-cuda 互不影响包解析。
-#
-#   pixi install -e vllm-nightly
-#   pixi run   -e vllm-nightly vllm-nightly-verify
-#
-# vllm nightly wheel 取自 wheels.vllm.ai（PEP 503 index，per-dep index）；
-# torch 系按 nightly METADATA 精确 pin 的 cu132 栈（官方构建口径），
-# wheel 走 find-links 国内镜像。
-# 驱动要求：CUDA 13.2 前向兼容（本机 595.58 已验证 torch/cu132 可用）。
-# ============================================================
-[feature.vllm-nightly]
-platforms = ["linux-64-cu13"]
-
-[feature.vllm-nightly.dependencies]
-python = "3.12.*"
-# gcc/gxx 钉 15：cu132 栈的 cuda_toolkit-13.2.x 元包硬 pin nvidia-cuda-nvcc
-# 13.2.78，其 host_config 不支持 gcc 16（flashinfer JIT 探针实测 #error）。
-# nvcc 13.2 + gcc 15.3 组合在 llamacpp-cuda 环境已验证可编译 CUDA 代码。
-# （对照：vllm-cuda 环境是 cu130 栈 → nvcc 13.5.37，兼容 gcc 16，无需此 pin）
-gcc_linux-64 = "15.*"
-gxx_linux-64 = "15.*"
-
-[feature.vllm-nightly.activation.env]
-PATH = "$CONDA_PREFIX/vllm-nightly/bin:$PATH"
-CUDA_HOME = "$CONDA_PREFIX/vllm-nightly"
-CUDACXX = "$CONDA_PREFIX/vllm-nightly/bin/nvcc"
-CXX = "x86_64-conda-linux-gnu-g++"
-FLASHINFER_CUDA_ARCH_LIST = "12.0a"
-FLASHINFER_EXTRA_CUDAFLAGS = "-DCCCL_DISABLE_CTK_COMPATIBILITY_CHECK"
-
-[feature.vllm-nightly.pypi-dependencies]
-# nightly 版本号形如 0.34.1rc1.devN+gSHA（0.34 之后的 dev 序列，
-# 对应 vLLM 0.35 开发线）。wheels.vllm.ai 只保留最新一个 nightly，
-# 须精确 pin；上游滚动出新 dev 或发 0.35 稳定版时改 pin 重 lock。
-# 2026-11-26：dev214+g62d538c61（含 vllm/models/inkling2 完整包：
-# configs / nvidia loop / renderer / speculative / tests）。
-vllm = { version = "==0.34.1rc1.dev214+g62d538c61", index = "https://wheels.vllm.ai/nightly" }
-pip = "*"
-# torch 系四件套：nightly 官方按 cu132 构建（与平台声明 cuda=13.2 一致），
-# 版本按 vllm wheel METADATA 的精确 pin（torch==2.14.0 / torchaudio==2.11.1 /
-# torchvision==0.29.2 / torchcodec>=0.16）。cu132 wheel 走 find-links 国内镜像。
-torch = { version = "==2.14.0+cu132" }
-torchaudio = { version = "==2.11.1+cu132" }
-torchvision = { version = "==0.29.2+cu132" }
-torchcodec = { version = "==0.17.0+cu132" }
-
-[feature.vllm-nightly.tasks]
-# 复用 vllm-cuda 的两个脚本（prepare 的 toolkit 目录取 CUDA_HOME）
-vllm-nightly-prepare = "bash $PIXI_PROJECT_ROOT/scripts/vllm-cuda-prepare.sh"
-vllm-nightly-verify = "bash $PIXI_PROJECT_ROOT/scripts/vllm-cuda-verify.sh"
 
 
 # ============================================================
@@ -727,5 +694,4 @@ sdcpp-cuda = { features = ["sdcpp-base", "sdcpp-cuda"], solve-group = "sdcpp-cud
 strata-cuda = { features = ["strata-base", "strata-cuda"], solve-group = "strata-cuda" }
 maya-cuda = { features = ["maya-base", "maya-cuda"], solve-group = "maya-cuda" }
 vllm-cuda = { features = ["vllm-cuda"], solve-group = "vllm-cuda" }
-vllm-nightly = { features = ["vllm-nightly"], solve-group = "vllm-nightly" }
 sglang-cuda = { features = ["sglang-cuda"], solve-group = "sglang-cuda" }

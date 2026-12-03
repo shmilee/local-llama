@@ -729,10 +729,11 @@ models:
   # - 依据：官方 recipe https://recipes.vllm.ai/thinkingmachines/Inkling-2-Mini
   #   （default 变体 NVFP4，TP1；1M 上下文仅 GB200 186G 单卡验证，96-128G 档
   #   H100/Spark 限 262,144，本条从之；1M 双卡方案 2026-11-26 按资源预算否决）
-  # - 需要 vLLM nightly（0.35 未发布；inkling2_loop 稳定版不支持）：
-  #   独立 vllm-nightly pixi 环境（torch 2.14.0+cu132 栈，gcc 钉 15——
+  # - 需要 vLLM 0.35 dev 线（inkling2_loop 架构稳定版不支持）：
+  #   vllm-cuda 环境现 pin CI 通过的 commit 预编译 wheel
+  #   （0.35.0rc1.dev85，torch 2.14.0+cu132 栈，gcc 钉 15——
   #   cu132 的 cuda_toolkit 元包硬 pin nvcc 13.2.78，不兼容 gcc 16 的
-  #   flashinfer JIT），与在役 vllm-cuda 0.34 环境互不影响，见 pixi.toml
+  #   flashinfer JIT），见 pixi.toml vllm-cuda 注释
   # - 实测（2026-11-27，GPU 3，合成压测 prompt；对照 llama.cpp b12776 Q8）：
   #   prefill @253k ~7.2K t/s（31k 前缀缓存命中）vs llama.cpp 313 t/s；
   #   decode @30k ctx 190 t/s / @253k ctx 127 t/s vs llama.cpp 50.8/24.9 t/s；
@@ -742,7 +743,7 @@ models:
   "inkling-2-mini-fp4-256k":
     useModelName: "${models_dir}/Inkling-2-Mini"
     cmd: |
-      pixi run -m ${env.LOCAL_LLAMA_HOME} -e vllm-nightly vllm serve
+      pixi run -m ${env.LOCAL_LLAMA_HOME} -e vllm-cuda vllm serve
       ${models_dir}/Inkling-2-Mini
       --host 127.0.0.1 --port ${PORT}
       # 官方 recipe dgx_spark_gb10 变体（TP1 + 262,144 上限，96-128G 档验证值）
@@ -771,7 +772,7 @@ models:
       - "Inkling-2-Mini"
     metadata:
       port: ${PORT}
-      note: "The ${MODEL_ID} is running on port ${PORT}, context=${ctx_256k} (NVFP4, vllm-nightly)"
+      note: "The ${MODEL_ID} is running on port ${PORT}, context=${ctx_256k} (NVFP4, vllm-cuda)"
     ttl: 36000
     sendLoadingState: true
     timeouts:

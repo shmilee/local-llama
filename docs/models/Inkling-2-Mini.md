@@ -22,7 +22,7 @@
 ### cmd（2026-11-27 快照；活动条目以 config 为准）
 
 ```
-pixi run -m ${env.LOCAL_LLAMA_HOME} -e vllm-nightly vllm serve
+pixi run -m ${env.LOCAL_LLAMA_HOME} -e vllm-cuda vllm serve
   /data/huggingface-downloads/Inkling-2-Mini
   --host 127.0.0.1 --port ${PORT}
   --tensor-parallel-size 1
@@ -60,9 +60,10 @@ env：`CUDA_VISIBLE_DEVICES=3`；ttl 36000；routing group3（与 group1/2 并�
 * 官方 recipe 验证路径：FA 完整（长 prefill 线性）、NVFP4 权重省显存（19.5G）、
   DSpark 投机（7 draft）mean acceptance 2.3。同 prompt 对照 llama.cpp b12776：
   253k prefill 快 ~23×、decode 快 ~5×。
-* vLLM 处于 nightly（0.35 未发布）：环境独立于在役 vllm-cuda 0.34（pixi 双环境，
-  互不影响），但 nightly 每日滚动——vllm-nightly 环境的 pin 滚动失效时需改
-  pixi.toml 重 lock（见 pixi.toml vllm-nightly 注释）。
+* vLLM 处于 0.35 dev 线（0.35 稳定版未发布）：2026-12-03 起原 vllm-nightly
+  独立环境并入 vllm-cuda，pin 特定 CI 全绿 commit 的预编译 wheel
+  （per-commit index 静态，不受 /nightly 每日滚动影响；升级选新 commit
+  改 pin 重 lock，见 pixi.toml vllm-cuda 注释）。
 * 1M 上下文单卡不可行（f16 KV 192G），双卡层切分方案 2026-11-26 按资源预算
   否决；256k（262,144）为 96-128G 档官方验证上限。
 * 显存 94.2G/96G 偏紧（vLLM 默认 gmu 把 KV 池扩满）：GPU 3 专用（group3），
@@ -127,12 +128,14 @@ b12776 版本坑（实测）：
 * 2026-11-27：条目转正（vllm-nightly cmd），在役；llama.cpp 路线降级后备。
   同日 llama.cpp 升级 b12801（#33063 FA indexed bias + #33060 融合，b12801 tag
   即 FA commit）复测：Inkling prefill 2.6-2.9×、decode 1.5-1.8×、显存 -24.6G，
-  Qwen 回归无损——pin 保留 b12801。待办：0.35 稳定版发布后 vllm-nightly 迁回
-  vllm-cuda 或升 pin 统一。
+  Qwen 回归无损——pin 保留 b12801。
+* 2026-12-03：vllm-cuda 转「commit 预编译 wheel」策略（cd1ee5c4b，
+  0.35.0rc1.dev85），vllm-nightly 环境退役并入，本条目 cmd 改
+  `-e vllm-cuda`（0.35 稳定版发布后迁回 PyPI 稳定版）。
 
 ## 相关
 
 * 候选池与下载记录：`docs/models.md`「5. MoE, Inkling-2-Mini」
-* vLLM 环境/工具链：`docs/vllm.md`、`pixi.toml`（vllm-cuda / vllm-nightly）
+* vLLM 环境/工具链：`docs/vllm.md`、`pixi.toml`（vllm-cuda）
 * llama.cpp 构建/版本：`docs/llama.cpp.md`、`pixi.toml`（llamacpp-cuda）
 * 路由分组：`docs/llama-swap.md`「配置文件结构（PRO6000）」

@@ -78,8 +78,8 @@
         - 混合精度：~94% 参数（24 层 MoE 专家 w13/w2）为 NVFP4（U8 打包 E2M1
           + F8_E4M3 scale，block 16），注意力/embeddings/norms 保持 BF16；
           safetensors 里 BF16 张量多不代表非 FP4 量化
-    - vLLM 需要 nightly（>=0.35，0.35 未发布；inkling2_loop 架构稳定版不支持）
-      + 本仓库 `vllm-nightly` 独立 pixi 环境（torch 2.14.0+cu132 栈，gcc 钉 15）
+    - vLLM 需要 0.35 dev 线（inkling2_loop 架构稳定版不支持）
+      + vllm-cuda 环境 pin CI 通过 commit 的预编译 wheel（torch 2.14.0+cu132 栈，gcc 钉 15）
       + 实测（2026-11-27，PRO6000 GPU 3）：prefill @253k ~7.2K t/s、
         decode @30k/253k ctx 190/127 t/s、dspark mean acceptance 2.3
     - llama.cpp 路线（后备）：mainline 需 b12611+（#32704）+ b12722+（DSpark
