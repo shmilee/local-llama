@@ -29,8 +29,9 @@
 
 一个模型家族一个文件：`docs/models/<家族名>.md`。config 条目是文档里的表格行，不是文件。
 
-| 模型 | 现状（2026-11-26） | 涉及条目 | 文档 |
+| 模型 | 现状（2026-12-04） | 涉及条目 | 文档 |
 | ---- | ---- | ---- | ---- |
+| Qwen4-35B-A3B | 待上线（2026-12-04 发布；vLLM #71659 / llama.cpp #33626 环境升级前置） | （未登记；规划 `qwen4-35b-a3b-fp8-1m`、`qwen4-35b-a3b-q8`） | [Qwen4-35B-A3B.md](Qwen4-35B-A3B.md) |
 | Qwen3.8-27B | 主力 `qwen3.8-27b-fp8-1m`；备用 `qwen3.8-27b-q8-256k`；3 条目已归档 | `qwen3.8-27b-q8-256k`, `qwen3.8-27b-fp8-1m`（+ 归档 3） | [Qwen3.8-27B.md](Qwen3.8-27B.md) |
 | Qwen3.8-Flash-Next | 主力（规划）`qwen3.8-flash-next-fp4-1m`；实验中 `qwen3.8-flash-next-iq3-1m`；4 条目已归档 | `qwen3.8-flash-next-fp4-1m`, `qwen3.8-flash-next-iq3-1m`（+ 归档 4） | [Qwen3.8-Flash-Next.md](Qwen3.8-Flash-Next.md) |
 | DeepSeek-V4.1-Flash | 实验中（strata，group2） | `deepseek-v4.1-flash-iq2-512k` | [DeepSeek-V4.1-Flash.md](DeepSeek-V4.1-Flash.md) |
